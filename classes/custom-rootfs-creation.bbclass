@@ -65,7 +65,7 @@ python do_update_install_pkgs_with_version() {
     runtime = pkgdatadir + "/runtime"
     runtime_rrprovides = pkgdatadir + "/runtime-rprovides"
     import re
-    with open(release_data_file,"w") as fw:
+    with open(release_data_file,"a") as fw:
         inst_list = d.getVar("IMAGE_INSTALL").split()
         for pkg in inst_list:
             if "packagegroup-" not in pkg:
