@@ -27,6 +27,8 @@ def get_pkg_install_version(d,release_data_file, pkggrp):
             if m:
                 pkgdata[m.group(1)] = decode(m.group(2))
     bb.note("[custom-rootfs] %s entries: %s" % (ipk_version_info, pkgdata))
+    with open(release_data_file,"r") as fr:
+        bb.note("[custom-rootfs] get_pkg_install_version: %s contents before append:\n%s" % (release_data_file, fr.read()))
     with open(release_data_file,"a") as fw:
         for pkg in pkggrp:
             if pkg in pkgdata:
@@ -35,6 +37,8 @@ def get_pkg_install_version(d,release_data_file, pkggrp):
                 fw.write(pkg +"=" +pkgdata[pkg]+"\n")
             else:
                 bb.warn("[custom-rootfs] Version of %s not found in %s" % (pkg, ipk_version_info))
+    with open(release_data_file,"r") as fr:
+        bb.note("[custom-rootfs] get_pkg_install_version: %s contents:\n%s" % (release_data_file, fr.read()))
 
 python do_update_install_pkgs_with_version() {
     m_pkggrp = []
@@ -72,6 +76,7 @@ python do_update_install_pkgs_with_version() {
     import re
     with open(release_data_file,"w") as fw:
         inst_list = d.getVar("IMAGE_INSTALL").split()
+        bb.note("[custom-rootfs] writing %s, IMAGE_INSTALL=%s" % (release_data_file, inst_list))
         for pkg in inst_list:
             if "packagegroup-" not in pkg:
                 continue
@@ -113,6 +118,8 @@ python do_update_install_pkgs_with_version() {
                 m_pkggrp.append(pkg)
     if m_pkggrp:
         get_pkg_install_version(d,release_data_file, m_pkggrp)
+    with open(release_data_file, "r") as fr:
+        bb.note("[custom-rootfs] %s final contents (pn=%s):\n%s" % (release_data_file, d.getVar("PN"), fr.read()))
 }
 do_rootfs[prefuncs] += "do_update_install_pkgs_with_version"
 
