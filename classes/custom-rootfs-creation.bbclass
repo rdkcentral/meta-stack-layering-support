@@ -16,6 +16,7 @@ def get_pkg_install_version(d,release_data_file, pkggrp):
     pkgdata = {}
     ipk_version_info = d.getVar("IPK_PKGGROUP_VER_INFO")
     if not os.path.exists(ipk_version_info):
+        bb.warn("[custom-rootfs] IPK version info %s not found; versions of %s will be missing in version.txt" % (ipk_version_info, " ".join(pkggrp)))
         return
     r = re.compile(r"(^.+?):\s+(.*)")
     with open(ipk_version_info,"r") as fr:
@@ -25,11 +26,15 @@ def get_pkg_install_version(d,release_data_file, pkggrp):
             m = r.match(l)
             if m:
                 pkgdata[m.group(1)] = decode(m.group(2))
+    bb.note("[custom-rootfs] %s entries: %s" % (ipk_version_info, pkgdata))
     with open(release_data_file,"a") as fw:
         for pkg in pkggrp:
             if pkg in pkgdata:
                 version = pkgdata[pkg]
+                bb.note("[custom-rootfs] Version of %s from IPK info : %s" % (pkg, pkgdata[pkg]))
                 fw.write(pkg +"=" +pkgdata[pkg]+"\n")
+            else:
+                bb.warn("[custom-rootfs] Version of %s not found in %s" % (pkg, ipk_version_info))
 
 python do_update_install_pkgs_with_version() {
     m_pkggrp = []
