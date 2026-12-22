@@ -1611,6 +1611,8 @@ def create_ipk_pkgdata(d,file_path,ipk_pkgdata_dir,arch_name):
                         if package == "kernel" or "kernel-base" in (provides or "").split(", "):
                             create_abiversion(d,version)
                         if "packagegroup-" in package and not package.endswith("-dev") and not package.endswith("-staticdev") and not package.endswith("-dbg"):
+                            bb.note("[create-ipk] Version details of %s is available"%package)
+                            bb.warn("[create-ipk] Version details of %s is available"%package)                    
                             create_version_info(d,version,package)
                         package = provides = source = None
                 continue
