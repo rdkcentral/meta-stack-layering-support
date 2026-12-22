@@ -74,7 +74,7 @@ python do_update_install_pkgs_with_version() {
     runtime = pkgdatadir + "/runtime"
     runtime_rrprovides = pkgdatadir + "/runtime-rprovides"
     import re
-    with open(release_data_file,"w") as fw:
+    with open(release_data_file,"a") as fw:
         inst_list = d.getVar("IMAGE_INSTALL").split()
         bb.note("[custom-rootfs] writing %s, IMAGE_INSTALL=%s" % (release_data_file, inst_list))
         for pkg in inst_list:
