@@ -25,11 +25,40 @@ def get_pkg_install_version(d,release_data_file, pkggrp):
             m = r.match(l)
             if m:
                 pkgdata[m.group(1)] = decode(m.group(2))
-    with open(release_data_file,"a") as fw:
-        for pkg in pkggrp:
-            if pkg in pkgdata:
-                version = pkgdata[pkg]
-                fw.write(pkg +"=" +pkgdata[pkg]+"\n")
+    entries = []
+    for pkg in pkggrp:
+        if pkg in pkgdata:
+            entries.append(pkg + "=" + pkgdata[pkg])
+    write_release_versions(release_data_file, entries)
+
+# Merge entries into the release versions file keyed by package name: new
+# versions replace old ones, other existing content is preserved. Locked since parallel do_rootfs tasks write the same file.
+def write_release_versions(release_data_file, entries):
+    if not entries:
+        return
+    lock = bb.utils.lockfile(release_data_file + ".lock")
+    try:
+        merged = {}
+        if os.path.exists(release_data_file):
+            with open(release_data_file, "r") as fr:
+                for l in fr:
+                    l = l.strip()
+                    if l:
+                        merged[l.split("=", 1)[0]] = l
+        for e in entries:
+            merged[e.split("=", 1)[0]] = e
+        content = "".join(v + "\n" for v in merged.values())
+        current = None
+        if os.path.exists(release_data_file):
+            with open(release_data_file, "r") as fr:
+                current = fr.read()
+        if content != current:
+            tmp = release_data_file + ".tmp"
+            with open(tmp, "w") as fw:
+                fw.write(content)
+            os.replace(tmp, release_data_file)
+    finally:
+        bb.utils.unlockfile(lock)
 
 python do_update_install_pkgs_with_version() {
     m_pkggrp = []
@@ -65,47 +94,48 @@ python do_update_install_pkgs_with_version() {
     runtime = pkgdatadir + "/runtime"
     runtime_rrprovides = pkgdatadir + "/runtime-rprovides"
     import re
-    with open(release_data_file,"a") as fw:
-        inst_list = d.getVar("IMAGE_INSTALL").split()
-        for pkg in inst_list:
-            if "packagegroup-" not in pkg:
-                continue
-            if prefix and not pkg.startswith(prefix):
-                pkg = prefix + pkg
-            rprovides_check = os.path.join(runtime_rrprovides,pkg)
-            if os.path.exists(rprovides_check):
-                possibles = os.listdir("%s/" % (rprovides_check))
-                if len(possibles) == 1:
-                    pkg_ver_file = os.path.join(runtime,possibles[0])
-                else:
-                    for p in possibles:
-                        if d.getVar("PREFERRED_PROVIDER_%s"%pkg) == p:
-                            pkg_ver_file = os.path.join(runtime,p)
+    entries = []
+    inst_list = d.getVar("IMAGE_INSTALL").split()
+    for pkg in inst_list:
+        if "packagegroup-" not in pkg:
+            continue
+        if prefix and not pkg.startswith(prefix):
+            pkg = prefix + pkg
+        rprovides_check = os.path.join(runtime_rrprovides,pkg)
+        if os.path.exists(rprovides_check):
+            possibles = os.listdir("%s/" % (rprovides_check))
+            if len(possibles) == 1:
+                pkg_ver_file = os.path.join(runtime,possibles[0])
             else:
-                pkg_ver_file = os.path.join(runtime,pkg)
+                for p in possibles:
+                    if d.getVar("PREFERRED_PROVIDER_%s"%pkg) == p:
+                        pkg_ver_file = os.path.join(runtime,p)
+        else:
+            pkg_ver_file = os.path.join(runtime,pkg)
 
-            version = ""
-            if os.path.exists(pkg_ver_file):
-                bb.note("[custom-rootfs] Version details of %s is available"%pkg)
-                with open(pkg_ver_file,"r") as fr:
-                    lines = fr.readlines()
-                r = re.compile(r"(^.+?):\s+(.*)")
-                for l in lines:
-                    m = r.match(l)
-                    if m:
-                        pkgdata[m.group(1)] = decode(m.group(2))
-                if "PV" in pkgdata and "PR" in pkgdata:
-                    pv = pkgdata["PV"]
-                    pr = pkgdata["PR"]
-                    if "PE" in pkgdata:
-                        pe = pkgdata["PE"]
-                        version += pe+":"
-                    version += pv + "-" + pr
-                fw.write(pkg +"=" +version+"\n")
-            else:
-                bb.note("[custom-rootfs] Version details of %s are not avilable in runtime pkgdata"%pkg)
-                bb.note("[custom-rootfs] Check from IPK info")
-                m_pkggrp.append(pkg)
+        version = ""
+        if os.path.exists(pkg_ver_file):
+            bb.note("[custom-rootfs] Version details of %s is available"%pkg)
+            with open(pkg_ver_file,"r") as fr:
+                lines = fr.readlines()
+            r = re.compile(r"(^.+?):\s+(.*)")
+            for l in lines:
+                m = r.match(l)
+                if m:
+                    pkgdata[m.group(1)] = decode(m.group(2))
+            if "PV" in pkgdata and "PR" in pkgdata:
+                pv = pkgdata["PV"]
+                pr = pkgdata["PR"]
+                if "PE" in pkgdata:
+                    pe = pkgdata["PE"]
+                    version += pe+":"
+                version += pv + "-" + pr
+            entries.append(pkg + "=" + version)
+        else:
+            bb.note("[custom-rootfs] Version details of %s are not avilable in runtime pkgdata"%pkg)
+            bb.note("[custom-rootfs] Check from IPK info")
+            m_pkggrp.append(pkg)
+    write_release_versions(release_data_file, entries)
     if m_pkggrp:
         get_pkg_install_version(d,release_data_file, m_pkggrp)
 }
