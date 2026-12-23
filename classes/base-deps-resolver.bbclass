@@ -1752,7 +1752,7 @@ python create_stack_layer_info () {
         bb.note("****************************")
 }
 addhandler create_stack_layer_info
-create_stack_layer_info[eventmask] = "bb.event.ConfigParsed bb.event.MultiConfigParsed bb.event.CacheLoadStarted bb.event.BuildStarted"
+create_stack_layer_info[eventmask] = "bb.event.ConfigParsed bb.event.MultiConfigParsed bb.event.CacheLoadStarted"
 
 def exec_sls_cmd(arg):
     import subprocess
