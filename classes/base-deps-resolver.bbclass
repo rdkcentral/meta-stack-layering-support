@@ -1677,6 +1677,11 @@ python create_stack_layer_info () {
     index_check = e.data.getVar("FEED_INFO_LOCK")
     target_check = os.path.join(e.data.getVar("TOPDIR"),"target_pkg_list")
     dep_tree_check = os.path.join(e.data.getVar("TOPDIR"),"tree_generated")
+    if isinstance(e, bb.event.BuildStarted):
+        # Avoid duplicates in append mode
+        release_data_file = e.data.getVar("RELEASE_LAYER_VERSIONS", True)
+        if os.path.exists(release_data_file):
+            os.remove(release_data_file)
     if isinstance(e, bb.event.CacheLoadStarted):
         staging_native_prebuilt_path = e.data.getVar("PREBUILT_NATIVE_SYSROOT")
         support = (e.data.getVar("PREBUILT_NATIVE_SUPPORT") or "0").strip()
@@ -1752,7 +1757,7 @@ python create_stack_layer_info () {
         bb.note("****************************")
 }
 addhandler create_stack_layer_info
-create_stack_layer_info[eventmask] = "bb.event.ConfigParsed bb.event.MultiConfigParsed bb.event.CacheLoadStarted"
+create_stack_layer_info[eventmask] = "bb.event.ConfigParsed bb.event.MultiConfigParsed bb.event.CacheLoadStarted bb.event.BuildStarted"
 
 def exec_sls_cmd(arg):
     import subprocess
